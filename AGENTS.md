@@ -6,3 +6,4 @@ Static Hebrew page (`index.html`) for bond indices, hosted on GitHub Pages: http
 - CI `.github/workflows/bond_indices.yml`: cron `30 15 * * 0-4` + manual; commits the JSON as github-actions[bot]. So always `git pull` before pushing (the bot pushes to `main`).
 - No secrets exist here and none may be added (public repo).
 - Index values are weight-averages of constituents; ratings are mapped to an S&P-like scale (see docstring in the script).
+- Cloud build may fail with HTTP 403 from Bizportal (blocks GitHub IPs). Fallback: Windows scheduled task `BondIndicesLocalFallback` (Sun-Thu 21:00) runs `scripts/local_fallback.ps1`, which rebuilds locally and pushes ONLY if the latest cloud run failed. Do not add header spoofing to evade the block.
