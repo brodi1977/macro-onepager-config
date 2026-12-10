@@ -18,7 +18,7 @@
 - עדכון הדף: ערכו `index.html`, commit ו-push ל-`main` – Pages מתעדכן אוטומטית.
 
 ## גיבוי מקומי (כש-Bizportal חוסם את GitHub)
-Bizportal מחזיר 403 לשרתים של GitHub, ולכן הנתונים מתעדכנים ממשימה ב-Windows בשם `BondIndicesLocalFallback`. היא רצה בימים א'–ה' ב-21:00, ואם המחשב היה כבוי, ברגע שיידלק. המשימה בונה בכל יום, אלא אם הייתה באותו יום ריצה ידנית בענן שהצליחה.
+Bizportal מחזיר 403 לשרתים של GitHub, ולכן הנתונים מתעדכנים ממשימה ב-Windows בשם `BondIndicesLocalFallback`. היא רצה בימים ב'–ו' (ימי המסחר בבורסה מ-2026) ב-21:00, ואם המחשב היה כבוי, ברגע שיידלק. המשימה בונה בכל יום, אלא אם הייתה באותו יום ריצה ידנית בענן שהצליחה.
 - היא בודקת את הריצה האחרונה של ה-workflow בענן. אם היא הצליחה – לא עושה כלום. אם נכשלה – בונה את הנתונים במחשב, עושה commit ו-push.
 - הסקריפט: `scripts/local_fallback.ps1` (דורש `gh` מחובר ל-GitHub, ו-Python עם `requests`/`beautifulsoup4`: משתמש ב-venv של `macro_onepager_project`). יומן: `%LOCALAPPDATA%\bond-indices-fallback.log`.
 - הרצה ידנית: `powershell -File scripts\local_fallback.ps1` (או `-Force` לבנייה בלי קשר לענן, `-NoPush` בלי דחיפה).

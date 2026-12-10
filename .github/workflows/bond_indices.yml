@@ -1,7 +1,7 @@
 name: Bond indices data
 
 # מחשב את הנתונים לטאב "מדדי אג"ח" בעמוד. הרצה ידנית בלבד מ-Actions: ההרצה המתוזמנת בוטלה ב-12/2026,
-# כי Bizportal חוסם את GitHub (403). הנתונים מתעדכנים מהמשימה המקומית BondIndicesLocalFallback, א'-ה' ב-21:00.
+# כי Bizportal חוסם את GitHub (403). הנתונים מתעדכנים מהמשימה המקומית BondIndicesLocalFallback, ב'-ו' ב-21:00.
 # התוצאה נשמרת ב-data/bond_indices.json ונקראת ישירות על ידי העמוד (בלי טוקן).
 on:
   workflow_dispatch:
