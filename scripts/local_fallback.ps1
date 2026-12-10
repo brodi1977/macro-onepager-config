@@ -1,4 +1,4 @@
-# Local fallback for the "Bond indices data" GitHub workflow.
+﻿# Local fallback for the "Bond indices data" GitHub workflow.
 # Runs the same build script on this computer ONLY IF the latest cloud run failed
 # (Bizportal blocks GitHub's servers at times), then commits and pushes data/bond_indices.json.
 # Usage: powershell -File scripts\local_fallback.ps1 [-Force] [-NoPush]
@@ -35,7 +35,9 @@ try {
         }
         $latest = $run[0]
         if ($latest.status -ne "completed") { Log "SKIP: cloud run still $($latest.status) after waiting"; exit 0 }
-        if ($latest.conclusion -eq "success") { Log "OK: latest cloud run ($($latest.createdAt)) succeeded - nothing to do"; exit 0 }
+        # The cloud schedule was turned off (12/2026, Bizportal blocks GitHub), so only a manual cloud run from today counts.
+        $ranToday = ([datetime]$latest.createdAt).ToLocalTime().Date -eq (Get-Date).Date
+        if ($latest.conclusion -eq "success" -and $ranToday) { Log "OK: today's cloud run ($($latest.createdAt)) succeeded - nothing to do"; exit 0 }
         Log "Latest cloud run ($($latest.createdAt)) ended '$($latest.conclusion)' - building locally"
     } else {
         Log "Forced local build"

@@ -1,10 +1,9 @@
 name: Bond indices data
 
-# מחשב את הנתונים לטאב "מדדי אג"ח" בעמוד: אחרי סגירת המסחר בבורסה (א'-ה') ובלחיצה ידנית מ-Actions.
+# מחשב את הנתונים לטאב "מדדי אג"ח" בעמוד. הרצה ידנית בלבד מ-Actions: ההרצה המתוזמנת בוטלה ב-12/2026,
+# כי Bizportal חוסם את GitHub (403). הנתונים מתעדכנים מהמשימה המקומית BondIndicesLocalFallback, א'-ה' ב-21:00.
 # התוצאה נשמרת ב-data/bond_indices.json ונקראת ישירות על ידי העמוד (בלי טוקן).
 on:
-  schedule:
-    - cron: '30 15 * * 0-4'
   workflow_dispatch:
 
 permissions:

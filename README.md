@@ -13,12 +13,12 @@
 
 ## ענן
 - האתר מתארח ב-GitHub Pages: https://brodi1977.github.io/macro-onepager-config/
-- `.github/workflows/bond_indices.yml` רץ ימים א'–ה' ב-15:30 UTC (אחרי סגירת המסחר), מריץ את הסקריפט ועושה commit אוטומטי ל-`data/bond_indices.json` אם השתנה.
+- `.github/workflows/bond_indices.yml`: הרצה ידנית בלבד (Actions → Run workflow). ההרצה המתוזמנת בוטלה ב-10/12/2026, כי Bizportal חוסם את GitHub. אם הריצה מצליחה, היא עושה commit אוטומטי ל-`data/bond_indices.json`.
 - הרצה ידנית: GitHub → Actions → "Bond indices data" → Run workflow.
 - עדכון הדף: ערכו `index.html`, commit ו-push ל-`main` – Pages מתעדכן אוטומטית.
 
 ## גיבוי מקומי (כש-Bizportal חוסם את GitHub)
-לפעמים Bizportal מחזיר 403 לשרתים של GitHub, והריצה בענן נכשלת. למקרה כזה יש משימה ב-Windows בשם `BondIndicesLocalFallback`, ימים א'–ה' ב-21:00 (ואם המחשב היה כבוי – ברגע שיידלק).
+Bizportal מחזיר 403 לשרתים של GitHub, ולכן הנתונים מתעדכנים ממשימה ב-Windows בשם `BondIndicesLocalFallback`. היא רצה בימים א'–ה' ב-21:00, ואם המחשב היה כבוי, ברגע שיידלק. המשימה בונה בכל יום, אלא אם הייתה באותו יום ריצה ידנית בענן שהצליחה.
 - היא בודקת את הריצה האחרונה של ה-workflow בענן. אם היא הצליחה – לא עושה כלום. אם נכשלה – בונה את הנתונים במחשב, עושה commit ו-push.
 - הסקריפט: `scripts/local_fallback.ps1` (דורש `gh` מחובר ל-GitHub, ו-Python עם `requests`/`beautifulsoup4`: משתמש ב-venv של `macro_onepager_project`). יומן: `%LOCALAPPDATA%\bond-indices-fallback.log`.
 - הרצה ידנית: `powershell -File scripts\local_fallback.ps1` (או `-Force` לבנייה בלי קשר לענן, `-NoPush` בלי דחיפה).
