@@ -97,19 +97,23 @@ def fetch_bond_table(session) -> dict[str, dict]:
 def fetch_composition(session, index_id: str, attempts: int = 4) -> list[dict]:
     # Bizportal sometimes serves a partial page (HTTP 200, no composition table) and the full page a moment
     # later (seen 10/12/2026), so the whole lookup is retried a few times before giving up.
+    errors: list[str] = []
     for attempt in range(attempts):
-        rows = _composition_once(session, index_id)
+        rows = _composition_once(session, index_id, errors)
         if rows:
             return rows
+        if errors and all("HTTP 403" in e for e in errors):
+            raise RuntimeError(f"HTTP 403 for index {index_id}")  # blocked, not a partial page - retrying won't help
         time.sleep(2 * (attempt + 1))
-    raise RuntimeError(f"no composition table for index {index_id}")
+    raise RuntimeError(f"no composition table for index {index_id}" + (f" ({errors[-1][:60]})" if errors else ""))
 
 
-def _composition_once(session, index_id: str) -> list[dict] | None:
+def _composition_once(session, index_id: str, errors: list[str]) -> list[dict] | None:
     for template in COMPOSITION_URLS:
         try:
             r = get(session, template.format(id=index_id), retries=2)
-        except Exception:
+        except Exception as e:
+            errors.append(str(e))
             continue
         table = next((t for t in BeautifulSoup(r.text, "html.parser").select("table")
                       if "משקל ב-%" in [th.get_text(" ", strip=True) for th in t.select("thead th")]), None)
@@ -182,11 +186,14 @@ def main():
         print(f"{len(indices)} indices ({index_list_source}), {len(bonds)} bonds")
 
         compositions, failed = {}, {}
-        for idx, name in indices:
+        for n, (idx, name) in enumerate(indices, 1):
             try:
                 compositions[idx] = fetch_composition(session, idx)
             except Exception as e:
                 failed[idx] = str(e)[:100]
+            if n == 5 and not compositions and all("HTTP 403" in f for f in failed.values()):
+                # the whole site blocks this machine (GitHub runners since 12/2026) - stop now instead of hours of retries
+                raise SystemExit("Bizportal blocks this machine (HTTP 403 on the first 5 indices) - aborting")
         if failed:  # one more pass a little later - Bizportal's partial pages tend to come in bursts
             time.sleep(20)
             for idx in list(failed):
