@@ -688,7 +688,7 @@ async function loadBondIndices() {
       "עודכן: " + when.toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" }) + " · מקור: ביזפורטל<br>" +
       'התשואה, המח"מ והמרווח הם ממוצע משוקלל לפי משקלי הניירות באינדקס (התאמה לפי מספר נייר); תשואת אינדקסים צמודים היא ריאלית. ' +
       'הדירוג הוא ממוצע הדרגות (מעלות/מידרוג) מעוגל לדרגה הקרובה; ⚠ מציין שהדירוג מחושב רק על חלק מהמשקל (ניירות ללא דירוג, בעיקר ממשלתיים, לא נכללו). ' +
-      "לאינדקסי תל גוב אין דירוג.";
+      "לאינדקסי תל גוב אין דירוג. 🕓 ותאריך ליד שם האינדקס: הנתון לא נטען בעדכון האחרון, ומוצג הערך מהתאריך הזה.";
     renderBondTable();
   } catch (e) {
     body.innerHTML = '<tr><td colspan="6" style="padding:20px;color:var(--error)">טעינת הנתונים נכשלה (' + escapeHtml(e.message) + "). נסו לרענן.</td></tr>";
@@ -732,9 +732,13 @@ function renderBondTable() {
   rows.forEach(r => {
     const partial = r.rating && r.rating_coverage_pct < 99.5
       ? ' <span class="partial" title="הדירוג מחושב על ' + Math.round(r.rating_coverage_pct) + '% מהמשקל בלבד">⚠</span>' : "";
+    const stale = r.stale_as_of
+      ? ' <span class="partial" title="הנתון לא נטען בעדכון האחרון - מוצג הערך מ-' +
+        new Date(r.stale_as_of).toLocaleDateString("he-IL") + '">🕓 ' +
+        new Date(r.stale_as_of).toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit" }) + "</span>" : "";
     const tr = document.createElement("tr");
     tr.innerHTML =
-      '<td class="name">' + escapeHtml(r.name) + "</td>" +
+      '<td class="name">' + escapeHtml(r.name) + stale + "</td>" +
       "<td>" + r.constituents + "</td>" +
       "<td>" + fmt(r.ytm, 2) + "</td>" +
       "<td>" + fmt(r.duration, 2) + "</td>" +

@@ -73,6 +73,14 @@ def list_indices(session) -> list[tuple[str, str]]:
     return out
 
 
+def cached_index_list() -> list[tuple[str, str]]:
+    data = json.loads(OUT.read_text(encoding="utf-8"))
+    out = [(r["id"], r["name"]) for r in data["indices"]]
+    if not out:
+        raise RuntimeError("no cached index list in the data file")
+    return out
+
+
 def fetch_bond_table(session) -> dict[str, dict]:
     soup = BeautifulSoup(get(session, SEARCH_URL).text, "html.parser")
     bonds = {}
@@ -86,13 +94,25 @@ def fetch_bond_table(session) -> dict[str, dict]:
     return bonds
 
 
-def fetch_composition(session, index_id: str) -> list[dict]:
+def fetch_composition(session, index_id: str, attempts: int = 4) -> list[dict]:
+    # Bizportal sometimes serves a partial page (HTTP 200, no composition table) and the full page a moment
+    # later (seen 10/12/2026), so the whole lookup is retried a few times before giving up.
+    for attempt in range(attempts):
+        rows = _composition_once(session, index_id)
+        if rows:
+            return rows
+        time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"no composition table for index {index_id}")
+
+
+def _composition_once(session, index_id: str) -> list[dict] | None:
     for template in COMPOSITION_URLS:
         try:
             r = get(session, template.format(id=index_id), retries=2)
         except Exception:
             continue
-        table = BeautifulSoup(r.text, "html.parser").select_one("table")
+        table = next((t for t in BeautifulSoup(r.text, "html.parser").select("table")
+                      if "משקל ב-%" in [th.get_text(" ", strip=True) for th in t.select("thead th")]), None)
         if table is None:
             continue
         heads = [th.get_text(" ", strip=True) for th in table.select("thead th")]
@@ -111,7 +131,7 @@ def fetch_composition(session, index_id: str) -> list[dict]:
                              "ytm": num(tds[i_y]), "duration": num(tds[i_d]), "spread": num(tds[i_s])})
         if rows:
             return rows
-    raise RuntimeError(f"no composition table for index {index_id}")
+    return None
 
 
 def to_notch(symbol):
@@ -145,9 +165,21 @@ def wmean(rows: list[dict], key: str):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     with requests.Session() as session:
-        indices = list_indices(session)
-        bonds = fetch_bond_table(session)
-        print(f"{len(indices)} indices, {len(bonds)} bonds")
+        # Bizportal sometimes answers 403 to GitHub's servers on the index-list page (seen from 08/12/2026),
+        # while the composition and bond pages still load. Each step therefore has a fallback:
+        #  * index list -> the ids/names of the last good data file (the list changes rarely);
+        #  * bond table (/bonds/search) -> the yield/duration/spread columns of the composition pages themselves.
+        try:
+            indices, index_list_source = list_indices(session), "live"
+        except Exception as e:
+            indices, index_list_source = cached_index_list(), "cached"
+            print(f"index list page failed ({e}) - using {len(indices)} indices from the last data file")
+        try:
+            bonds, bond_table_source = fetch_bond_table(session), "search"
+        except Exception as e:
+            bonds, bond_table_source = {}, "composition"
+            print(f"bond table failed ({e}) - using the composition pages' own yield/duration/spread")
+        print(f"{len(indices)} indices ({index_list_source}), {len(bonds)} bonds")
 
         compositions, failed = {}, {}
         for idx, name in indices:
@@ -155,6 +187,14 @@ def main():
                 compositions[idx] = fetch_composition(session, idx)
             except Exception as e:
                 failed[idx] = str(e)[:100]
+        if failed:  # one more pass a little later - Bizportal's partial pages tend to come in bursts
+            time.sleep(20)
+            for idx in list(failed):
+                try:
+                    compositions[idx] = fetch_composition(session, idx)
+                    del failed[idx]
+                except Exception as e:
+                    failed[idx] = str(e)[:100]
         print(f"compositions: {len(compositions)} ok, {len(failed)} failed")
         if len(compositions) < len(indices) / 2:
             raise SystemExit("too many composition pages failed - refusing to overwrite the data file")
@@ -164,11 +204,23 @@ def main():
         with ThreadPoolExecutor(max_workers=12) as pool:
             notches = dict(zip(ids, pool.map(lambda pid: fetch_rating_notch(session, pid), ids)))
 
+    try:
+        prev_data = json.loads(OUT.read_text(encoding="utf-8"))
+    except Exception:
+        prev_data = {}
+    previous = {r["id"]: r for r in prev_data.get("indices", [])}
+    previous_generated_at = prev_data.get("generated_at")
     out_rows = []
     for idx, name in indices:
         rows = compositions.get(idx)
         if not rows:
-            out_rows.append({"id": idx, "name": name, "error": failed.get(idx, "no composition")})
+            # Keep the last good figures, clearly marked with their date, rather than dropping the index.
+            prev = previous.get(idx)
+            if prev and not prev.get("error"):
+                out_rows.append({**prev, "name": name, "stale_as_of": prev.get("stale_as_of") or previous_generated_at,
+                                 "stale_reason": failed.get(idx, "no composition")})
+            else:
+                out_rows.append({"id": idx, "name": name, "error": failed.get(idx, "no composition")})
             continue
         for r in rows:
             b = bonds.get(r["paper_id"], {})
@@ -194,7 +246,8 @@ def main():
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     payload = {"generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-               "source": "Bizportal", "indices": out_rows}
+               "source": "Bizportal", "index_list_source": index_list_source,
+               "bond_table_source": bond_table_source, "indices": out_rows}
     OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"wrote {OUT} ({len(out_rows)} indices)")
 
